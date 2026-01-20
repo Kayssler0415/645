@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lotto Master Ver 2.2</title>
+    <style>
+        /* --- [스타일] CSS 영역 --- */
+        body { font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; background-color: #2c3e50; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; color: #333; }
+        .container { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); text-align: center; width: 90%; max-width: 400px; transition: all 0.3s ease; display: flex; flex-direction: column; position: relative; }
+        .intro-container { height: auto; min-height: 300px; justify-content: center; }
+        .main-container { height: 720px; }
+        .hidden { display: none !important; }
+
+        /* 인트로 */
+        .intro-container h1 { margin-bottom: 30px; color: #2c3e50; }
+        .loading-bar { width: 100%; height: 6px; background: #eee; border-radius: 3px; margin: 10px 0 5px 0; overflow: hidden; }
+        #loading-progress { width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s; }
+        .status-text { font-size: 13px; color: #888; margin-bottom: 25px; min-height: 20px; }
+        .start-btn { background-color: #2ecc71; color: white; border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 30px; cursor: pointer; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.4); transition: transform 0.2s; width: 100%; }
+        .start-btn:disabled { background-color: #ccc; cursor: not-allowed; box-shadow: none; }
+        .start-btn:active { transform: scale(0.98); }
+        .intro-footer { margin-top: 20px; display: flex; justify-content: flex-end; }
+        .version-info { font-size: 11px; color: #bbb; }
+
+        /* 헤더 & 버튼 */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; flex-shrink: 0; }
+        .logo { font-weight: bold; font-size: 1.1rem; }
+        .version-badge { font-size: 0.75rem; background: #eee; padding: 2px 8px; border-radius: 10px; color: #555; }
+        .menu-grid { display: flex; flex-direction: column; gap: 12px; }
+        .menu-btn { background-color: #34495e; color: white; padding: 15px; font-size: 15px; border-radius: 10px; text-align: left; display: flex; justify-content: space-between; align-items: center; border: none; cursor: pointer; }
+        .action-btn { background-color: #e74c3c; color: white; width: 100%; padding: 15px; font-size: 16px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; flex-shrink: 0; margin-top: auto; }
+        .action-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        .small-btn { background: none; border: 1px solid #ccc; padding: 5px 10px; border-radius: 15px; cursor: pointer; font-size: 12px; }
+
+        /* UI 요소 */
+        .content-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        #game-ui-area { flex: 1; overflow-y: auto; padding-right: 2px; }
+        .ball-selector { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 15px; padding: 2px; }
+        .select-ball { width: 34px; height: 34px; border-radius: 50%; background-color: #eee; color: #333; display: flex; justify-content: center; align-items: center; font-size: 13px; cursor: pointer; font-weight: bold; margin: 0 auto; }
+        .select-ball.selected { color: white; transform: scale(1.1); box-shadow: 0 0 5px rgba(0,0,0,0.3); border: 2px solid white; }
+        .stats-area { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 2px dashed #ddd; max-height: 100px; overflow-y: auto; }
+        .stat-grid-10 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; justify-items: center; }
+        .stat-item { display: flex; flex-direction: column; align-items: center; gap: 0px; }
+        .stat-ball { width: 28px; height: 28px; border-radius: 50%; color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; font-size: 12px; }
+        .stat-count { font-size: 10px; color: #888; margin-top: 2px; }
+        .input-area { margin: 10px 0; display: flex; justify-content: center; align-items: center; gap: 8px; flex-shrink: 0; }
+        .game-count-input { width: 50px; padding: 5px; font-size: 14px; text-align: center; border: 1px solid #ccc; border-radius: 6px; }
+        .game-count-label { font-size: 13px; font-weight: bold; color: #555; }
+        .message-box { min-height: 20px; font-size: 13px; margin-bottom: 10px; color: #e74c3c; margin-top: 5px; }
+
+        /* 필터 */
+        .filter-list { text-align: left; display: flex; flex-direction: column; gap: 0; margin-bottom: 10px; padding: 0; }
+        .filter-item { border-bottom: 1px solid #f0f0f0; padding: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+        .filter-header { display: flex; align-items: center; gap: 8px; font-weight: bold; color: #444; font-size: 13px; }
+        .filter-header.flex-row { justify-content: space-between; width: 100%; }
+        .filter-inputs { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #666; }
+        .filter-inputs.inline { margin-left: auto; }
+        .filter-input-num { width: 40px; padding: 2px; border: 1px solid #ddd; border-radius: 4px; text-align: center; font-size: 12px; }
+        .toggle-chk { width: 16px; height: 16px; cursor: pointer; accent-color: #2ecc71; margin: 0; }
+        .filter-desc { font-size: 11px; color: #999; margin-left: 24px; display: block; }
+
+        /* 통계 메뉴 */
+        .sub-menu-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+        .sub-menu-btn { background-color: #576574; color: white; padding: 15px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; text-align: left; }
+        .sub-nav { display: flex; justify-content: flex-start; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .sub-nav-btn { background-color: #95a5a6; color: white; border: none; padding: 8px 15px; border-radius: 20px; font-size: 13px; cursor: pointer; font-weight: bold; }
+        
+        .round-stat-list { display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+        .round-stat-row { background: #f9f9f9; border: 1px solid #eee; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+        .round-header { display: flex; justify-content: space-between; font-size: 12px; color: #666; border-bottom: 1px solid #eee; padding-bottom: 3px; }
+        .round-balls { display: flex; justify-content: center; gap: 10px; }
+        .mini-ball { width: 24px; height: 24px; border-radius: 50%; color: white; font-size: 11px; font-weight: bold; display: flex; justify-content: center; align-items: center; }
+        .bonus-sign { font-size: 10px; color: #999; display: flex; align-items: center; }
+        .tab-container { display: flex; gap: 5px; margin-bottom: 20px; margin-top: 10px; }
+        .tab-btn { flex: 1; padding: 8px; background: #f1f1f1; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; color: #666; }
+        .tab-btn.active { background: #3498db; color: white; }
+
+        /* 수동 입력 폼 스타일 */
+        .manual-input-form { display: flex; flex-direction: column; gap: 15px; margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 10px; border: 1px solid #eee; }
+        .form-row { display: flex; align-items: center; justify-content: space-between; }
+        .form-label { font-size: 14px; font-weight: bold; color: #555; }
+        .form-input { padding: 8px; border: 1px solid #ddd; border-radius: 5px; text-align: center; width: 60px; font-size: 14px; }
+        .ball-inputs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 15px; }
+        .ball-input { width: 100%; padding: 8px 0; text-align: center; border: 1px solid #ddd; border-radius: 5px; font-weight: bold; }
+        .save-btn { background-color: #2ecc71; color: white; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        /* 팝업 */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.6); z-index: 1000; display: flex; justify-content: center; align-items: center; }
+        .modal-content { background-color: #f5f5f5; width: 90%; max-width: 400px; height: 80%; border-radius: 15px; display: flex; flex-direction: column; box-shadow: 0 5px 20px rgba(0,0,0,0.5); overflow: hidden; }
+        .modal-header { background: white; padding: 15px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        .modal-body { flex: 1; overflow-y: auto; padding: 15px; }
+        .close-btn { border: 1px solid #aaa; color: #555; font-weight: bold; }
+        .result-row { background: white; padding: 10px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid #eee; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .result-label { font-size: 13px; font-weight: bold; color: #555; }
+        .result-balls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        .ball { width: 38px; height: 38px; border-radius: 50%; color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; font-size: 16px; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen" class="container intro-container">
+        <h1>🎱 Lotto Master</h1>
+        <div class="loading-bar"><div id="loading-progress"></div></div>
+        <p id="loading-text" class="status-text">데이터 로딩 중...</p>
+        <button id="start-btn" class="start-btn" disabled>Try Your Luck 🍀</button>
+        <div class="intro-footer">
+            <span class="version-info">Ver <span id="intro-version"></span></span>
+        </div>
+    </div>
+
+    <div id="menu-screen" class="container main-container hidden">
+        <header>
+            <span class="logo">🎱 기능 선택</span>
+            <span class="version-badge">Ver <span id="menu-version"></span></span>
+        </header>
+        <div class="menu-grid">
+            <button id="btn-manual-include" class="menu-btn">📌 수동 조합 (포함)</button>
+            <button id="btn-manual-exclude" class="menu-btn">🚫 수동 조합 (제외)</button>
+            <button id="btn-max-occur" class="menu-btn">🔥 최대 출현 무작위</button>
+            <button id="btn-condition" class="menu-btn">⚙️ 조건 설정 (필터)</button>
+            <button id="btn-stats" class="menu-btn">📊 통계 확인</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="container main-container hidden">
+        <header>
+            <button id="back-to-menu-btn" class="small-btn">⬅ 메뉴로</button>
+            <span id="game-title" class="logo">기능 이름</span>
+        </header>
+        <div class="content-area">
+            <div id="game-ui-area"></div>
+            <div id="msg-box" class="message-box"></div>
+            <button id="action-btn" class="action-btn">실행하기</button>
+        </div>
+    </div>
+
+    <div id="result-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="logo">🎉 조합 결과</span>
+                <button id="close-modal-btn" class="small-btn close-btn">닫기 ✖</button>
+            </div>
+            <div id="modal-result-list" class="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- [자바스크립트] 로직 영역 ---
+        const APP_VERSION = "2.2";
+
+        const getEl = (id) => document.getElementById(id);
+        const introScreen = getEl('intro-screen');
+        const menuScreen = getEl('menu-screen');
+        const gameScreen = getEl('game-screen');
+        const loadingText = getEl('loading-text');
+        const loadingBar = getEl('loading-progress');
+        const startBtn = getEl('start-btn');
+        const backBtn = getEl('back-to-menu-btn');
+        const gameTitle = getEl('game-title');
+        const gameUiArea = getEl('game-ui-area');
+        const actionBtn = getEl('action-btn');
+        const msgBox = getEl('msg-box');
+        const resultModal = getEl('result-modal');
+        const modalResultList = getEl('modal-result-list');
+        const closeModalBtn = getEl('close-modal-btn');
+
+        getEl('intro-version').textContent = APP_VERSION;
+        getEl('menu-version').textContent = APP_VERSION;
+
+        let lottoHistory = [];
+        let selectedNumbers = new Set();
+        let currentSettings = {
+            useSum: true, sumMin: 100, sumMax: 170,
+            useConsecutive: true, useLastDigit: true, useHighLow: true,
+            useOddEven: true, useGroup: true, usePrevTrans: true
+        };
+
+        // 사용자 로컬 저장소 키
+        const LOCAL_STORAGE_KEY = 'userLottoHistory';
+
+        async function initializeApp() {
+            console.log("🚀 앱 초기화 시작...");
+            try {
+                loadingBar.style.width = "30%";
+                const response = await fetch('./lotto_data.json');
+                if (!response.ok) throw new Error("데이터 없음");
+                
+                let fileData = await response.json();
+                
+                // 로컬 저장소 데이터 합치기
+                const localData = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (localData) {
+                    const parsedLocal = JSON.parse(localData);
+                    // 중복 제거 (회차 기준) 후 합치기
+                    const existingDrwNos = new Set(fileData.map(d => d.drwNo));
+                    parsedLocal.forEach(d => {
+                        if (!existingDrwNos.has(d.drwNo)) {
+                            fileData.push(d);
+                        }
+                    });
+                }
+                
+                loadingBar.style.width = "70%";
+                lottoHistory = fileData;
+                lottoHistory.sort((a, b) => b.drwNo - a.drwNo);
+                
+                loadingBar.style.width = "100%";
+                loadingText.textContent = `데이터 로드 완료 (최신 : ${lottoHistory[0].drwNo}회)`;
+                startBtn.disabled = false;
+                console.log("✅ 데이터 로드 성공 (로컬 데이터 포함)");
+            } catch (e) {
+                console.error("❌ 로드 실패:", e);
+                loadingText.textContent = "데이터 로드 실패 (lotto_data.json 확인)";
+                startBtn.disabled = false;
+            }
+        }
+
+        function showMenu() {
+            introScreen.classList.add('hidden');
+            gameScreen.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+            selectedNumbers.clear();
+            msgBox.textContent = '';
+            msgBox.style.display = 'block';
+            gameUiArea.innerHTML = '';
+        }
+
+        function showGame(title, gameType) {
+            menuScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            gameTitle.textContent = title;
+            backBtn.classList.remove('hidden');
+            gameUiArea.innerHTML = '';
+            msgBox.textContent = '';
+            msgBox.style.display = 'block';
+            selectedNumbers.clear();
+            setupGameFeature(gameType);
+        }
+
+        closeModalBtn.addEventListener('click', () => resultModal.classList.add('hidden'));
+        startBtn.addEventListener('click', showMenu);
+        backBtn.addEventListener('click', showMenu);
+
+        getEl('btn-manual-include').addEventListener('click', () => showGame('수동 조합 (포함)', 'manual-include'));
+        getEl('btn-manual-exclude').addEventListener('click', () => showGame('수동 조합 (제외)', 'manual-exclude'));
+        getEl('btn-max-occur').addEventListener('click', () => showGame('최대 출현 무작위', 'max-occur'));
+        getEl('btn-condition').addEventListener('click', () => showGame('조건 설정 (필터)', 'condition'));
+        getEl('btn-stats').addEventListener('click', () => showGame('통계 확인', 'stats'));
+
+        function setupGameFeature(type) {
+            actionBtn.onclick = null;
+            actionBtn.disabled = false;
+            actionBtn.classList.remove('hidden');
+            msgBox.style.display = 'block';
+
+            if (type === 'manual-include') {
+                renderRecentStats('exist'); renderBallSelector(4); renderGameCountInput();
+                msgBox.textContent = "포함할 번호를 선택하세요 (최대 4개)";
+                actionBtn.textContent = "포함하여 조합하기";
+                actionBtn.onclick = () => {
+                    const count = getGameCount();
+                    generateAndShowGamesInModal(count, Array.from(selectedNumbers), 'include');
+                };
+            } else if (type === 'manual-exclude') {
+                renderRecentStats('missing'); renderBallSelector(4); renderGameCountInput();
+                msgBox.textContent = "제외할 번호를 선택하세요 (최대 4개)";
+                actionBtn.textContent = "제외하고 조합하기";
+                actionBtn.onclick = () => {
+                    const count = getGameCount();
+                    generateAndShowGamesInModal(count, Array.from(selectedNumbers), 'exclude');
+                };
+            } else if (type === 'max-occur') {
+                renderHotStats(1000, 20); renderBallSelector(4); renderGameCountInput();
+                msgBox.textContent = "많이 나온 번호를 참고하여 선택하세요 (최대 4개)";
+                actionBtn.textContent = "선택 번호 포함 조합하기";
+                actionBtn.onclick = () => {
+                    const count = getGameCount();
+                    generateAndShowGamesInModal(count, Array.from(selectedNumbers), 'include');
+                };
+            } else if (type === 'condition') {
+                renderFilterUI(); renderGameCountInput();
+                msgBox.style.display = 'none';
+                actionBtn.textContent = "조건에 맞춰 생성하기";
+                actionBtn.onclick = () => {
+                    saveFilterSettingsFromUI();
+                    const count = getGameCount();
+                    generateAndShowGamesInModal(count, [], 'condition');
+                };
+            } else if (type === 'stats') {
+                actionBtn.classList.add('hidden');
+                msgBox.style.display = 'none';
+                renderStatsMenu();
+            }
+        }
+
+        // --- 기능 구현부 ---
+        function renderStatsMenu() {
+            gameUiArea.innerHTML = '';
+            gameTitle.textContent = "통계 확인";
+            backBtn.classList.remove('hidden');
+            const menuDiv = document.createElement('div');
+            menuDiv.className = 'sub-menu-grid';
+            menuDiv.innerHTML = `
+                <button id="stat-round" class="sub-menu-btn">📊 회차별 추첨 결과</button>
+                <button id="stat-num" class="sub-menu-btn">🔢 출현 숫자별 통계</button>
+                <button id="stat-recent" class="sub-menu-btn">📅 최근 출현 번호 (5주, 10주)</button>
+                <button id="stat-missing" class="sub-menu-btn">🚫 최근 미출현 번호 (5주)</button>
+                <button id="stat-input" class="sub-menu-btn" style="background-color:#2c3e50; color:#f1c40f;">✏️ 최신 회차 직접 입력</button>
+            `;
+            gameUiArea.appendChild(menuDiv);
+            getEl('stat-round').addEventListener('click', renderStatRound);
+            getEl('stat-num').addEventListener('click', renderStatNumber);
+            getEl('stat-recent').addEventListener('click', renderStatRecent);
+            getEl('stat-missing').addEventListener('click', renderStatMissing);
+            getEl('stat-input').addEventListener('click', renderInputRoundUI);
+        }
+
+        function renderSubNav() {
+            backBtn.classList.add('hidden');
+            const nav = document.createElement('div');
+            nav.className = 'sub-nav';
+            nav.innerHTML = `<button id="back-stats" class="sub-nav-btn">⬅ 통계 목록으로</button>`;
+            gameUiArea.appendChild(nav);
+            getEl('back-stats').addEventListener('click', renderStatsMenu);
+        }
+
+        // --- [신규 기능] 최신 회차 입력 UI ---
+        function renderInputRoundUI() {
+            gameUiArea.innerHTML = ''; renderSubNav(); gameTitle.textContent = "최신 회차 직접 입력";
+            
+            const nextDrwNo = lottoHistory.length > 0 ? lottoHistory[0].drwNo + 1 : 1;
+            
+            const formContainer = document.createElement('div');
+            formContainer.className = 'manual-input-form';
+            formContainer.innerHTML = `
+                <div class="form-row">
+                    <span class="form-label">회차 번호</span>
+                    <input type="number" id="in-drwNo" class="form-input" value="${nextDrwNo}">
+                </div>
+                <div class="form-row" style="flex-direction:column; align-items:flex-start; gap:8px;">
+                    <span class="form-label">당첨 번호 (1 ~ 45)</span>
+                    <div class="ball-inputs">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                        <input type="number" class="ball-input in-num" min="1" max="45">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <span class="form-label">보너스 번호</span>
+                    <input type="number" id="in-bonus" class="form-input" min="1" max="45">
+                </div>
+                <button id="btn-save-round" class="save-btn">저장하기</button>
+                <p style="font-size:11px; color:#888; margin-top:5px;">* 이 기기에만 저장됩니다. (브라우저 캐시 삭제 시 초기화)</p>
+            `;
+            gameUiArea.appendChild(formContainer);
+
+            getEl('btn-save-round').addEventListener('click', () => {
+                const drwNo = parseInt(getEl('in-drwNo').value);
+                const numInputs = document.querySelectorAll('.in-num');
+                const numbers = Array.from(numInputs).map(inp => parseInt(inp.value)).sort((a,b)=>a-b);
+                const bonus = parseInt(getEl('in-bonus').value);
+
+                // 유효성 검사
+                if (!drwNo) return alert('회차를 입력하세요.');
+                if (numbers.some(n => isNaN(n) || n < 1 || n > 45)) return alert('당첨 번호를 정확히 입력하세요 (1~45).');
+                if (new Set(numbers).size !== 6) return alert('당첨 번호는 중복될 수 없습니다.');
+                if (!bonus || bonus < 1 || bonus > 45) return alert('보너스 번호를 정확히 입력하세요.');
+                if (numbers.includes(bonus)) return alert('보너스 번호는 당첨 번호와 겹칠 수 없습니다.');
+
+                // 기존 데이터 중복 확인
+                if (lottoHistory.some(d => d.drwNo === drwNo)) return alert('이미 존재하는 회차입니다.');
+
+                const newRound = { drwNo, numbers, bonus, drwNoDate: new Date().toISOString().split('T')[0] };
+                
+                // 1. 메모리에 추가 및 정렬
+                lottoHistory.push(newRound);
+                lottoHistory.sort((a, b) => b.drwNo - a.drwNo);
+
+                // 2. 로컬 저장소에 저장
+                let localData = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+                localData.push(newRound);
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(localData));
+
+                alert(`${drwNo}회차 정보가 저장되었습니다!`);
+                renderStatsMenu(); // 메뉴로 복귀
+            });
+        }
+
+        // --- 기존 통계 함수들 ---
+        function renderStatRound() {
+            gameUiArea.innerHTML = ''; renderSubNav(); gameTitle.textContent = "회차별 추첨 결과";
+            const maxDrw = lottoHistory[0].drwNo;
+            const controls = document.createElement('div'); controls.className = 'input-area';
+            controls.innerHTML = `<input type="number" id="start-drw" class="game-count-input" style="width:60px; padding:3px;" value="${Math.max(1, maxDrw - 9)}"> ~ <input type="number" id="end-drw" class="game-count-input" style="width:60px; padding:3px;" value="${maxDrw}"><button id="btn-search" class="small-btn" style="margin-left:5px">조회</button>`;
+            gameUiArea.appendChild(controls);
+            const listArea = document.createElement('div'); listArea.className = 'round-stat-list'; listArea.style.flex = "1";
+            gameUiArea.appendChild(listArea);
+            const doSearch = () => {
+                const s = parseInt(getEl('start-drw').value); const e = parseInt(getEl('end-drw').value);
+                const filtered = lottoHistory.filter(r => r.drwNo >= s && r.drwNo <= e);
+                listArea.innerHTML = '';
+                if (filtered.length === 0) { listArea.innerHTML = '<p style="font-size:12px;color:#999;">데이터 없음</p>'; return; }
+                filtered.forEach(r => {
+                    const sum = r.numbers.reduce((a, b) => a + b, 0);
+                    let ballsHtml = r.numbers.map(n => `<div class="mini-ball" style="background-color:${getBallColor(n)}">${n}</div>`).join('');
+                    ballsHtml += `<div class="bonus-sign">+</div><div class="mini-ball" style="background-color:${getBallColor(r.bonus)}">${r.bonus}</div>`;
+                    const row = document.createElement('div'); row.className = 'round-stat-row';
+                    row.innerHTML = `<div class="round-header"><span>${r.drwNo}회</span><span>합: ${sum}</span></div><div class="round-balls">${ballsHtml}</div>`;
+                    listArea.appendChild(row);
+                });
+            };
+            getEl('btn-search').addEventListener('click', doSearch); doSearch();
+        }
+
+        function renderStatNumber() {
+            gameUiArea.innerHTML = ''; renderSubNav(); gameTitle.textContent = "출현 숫자별 통계";
+            const maxDrw = lottoHistory[0].drwNo;
+            const controls = document.createElement('div'); controls.className = 'input-area'; controls.style.marginBottom = "20px";
+            controls.innerHTML = `<span style="font-size:12px">회차:</span><input type="number" id="start-drw-n" class="game-count-input" style="width:50px; padding:3px;" value="${Math.max(1, maxDrw - 49)}"> ~ <input type="number" id="end-drw-n" class="game-count-input" style="width:50px; padding:3px;" value="${maxDrw}"><button id="btn-analyze" class="small-btn" style="margin-left:5px">분석</button>`;
+            gameUiArea.appendChild(controls);
+            const statsArea = document.createElement('div'); statsArea.className = 'stats-area stat-grid-10'; statsArea.style.maxHeight = "none"; statsArea.style.borderBottom = "none";
+            gameUiArea.appendChild(statsArea);
+            const doAnalyze = () => {
+                const s = parseInt(getEl('start-drw-n').value); const e = parseInt(getEl('end-drw-n').value);
+                const filtered = lottoHistory.filter(r => r.drwNo >= s && r.drwNo <= e);
+                if (filtered.length === 0) { statsArea.innerHTML = '<p>데이터 없음</p>'; return; }
+                const counts = {}; filtered.forEach(r => r.numbers.forEach(n => counts[n] = (counts[n] || 0) + 1));
+                const sorted = Object.keys(counts).map(Number).sort((a,b) => counts[b] - counts[a]);
+                statsArea.innerHTML = ''; sorted.forEach(n => createStatItem(statsArea, n, `${counts[n]}회`));
+            };
+            getEl('btn-analyze').addEventListener('click', doAnalyze); doAnalyze();
+        }
+
+        function renderStatRecent() {
+            gameUiArea.innerHTML = ''; renderSubNav(); gameTitle.textContent = "최근 출현 번호";
+            const tabs = document.createElement('div'); tabs.className = 'tab-container';
+            tabs.innerHTML = `<button id="tab-5" class="tab-btn active">최근 5주</button><button id="tab-10" class="tab-btn">최근 10주</button>`;
+            gameUiArea.appendChild(tabs);
+            const statsArea = document.createElement('div'); statsArea.className = 'stats-area stat-grid-10'; statsArea.style.maxHeight = "none"; statsArea.style.borderBottom = "none";
+            gameUiArea.appendChild(statsArea);
+            const showStats = (weeks) => {
+                const target = lottoHistory.slice(0, weeks); const counts = {}; target.forEach(r => r.numbers.forEach(n => counts[n] = (counts[n] || 0) + 1));
+                const sorted = Object.keys(counts).map(Number).sort((a,b) => counts[b] - counts[a]);
+                statsArea.innerHTML = ''; sorted.forEach(n => createStatItem(statsArea, n, `${counts[n]}회`));
+            };
+            getEl('tab-5').addEventListener('click', (e) => { e.target.classList.add('active'); getEl('tab-10').classList.remove('active'); showStats(5); });
+            getEl('tab-10').addEventListener('click', (e) => { e.target.classList.add('active'); getEl('tab-5').classList.remove('active'); showStats(10); });
+            showStats(5);
+        }
+
+        function renderStatMissing() {
+            gameUiArea.innerHTML = ''; renderSubNav(); gameTitle.textContent = "최근 미출현 번호 (5주)";
+            const spacer = document.createElement('div'); spacer.style.height = "10px"; gameUiArea.appendChild(spacer);
+            const statsArea = document.createElement('div'); statsArea.className = 'stats-area stat-grid-10'; statsArea.style.maxHeight = "none"; statsArea.style.borderBottom = "none";
+            gameUiArea.appendChild(statsArea);
+            const recent5 = lottoHistory.slice(0, 5); const appearSet = new Set(); recent5.forEach(r => r.numbers.forEach(n => appearSet.add(n)));
+            const missing = []; for(let i=1; i<=45; i++) if (!appearSet.has(i)) missing.push(i);
+            if (missing.length === 0) statsArea.innerHTML = '<p style="font-size:12px;color:#999">미출현 번호 없음</p>'; else missing.forEach(n => createStatItem(statsArea, n, ""));
+        }
+
+        // --- 필터 및 공통 헬퍼 ---
+        function renderFilterUI() {
+            loadFilterSettings(); const container = document.createElement('div'); container.className = 'filter-list';
+            container.innerHTML += `<div class="filter-item"><div class="filter-header flex-row"><div style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="chk-sum" class="toggle-chk" ${currentSettings.useSum ? 'checked' : ''}><label for="chk-sum">조건1. 합계 범위</label></div><div class="filter-inputs inline">Min <input type="number" id="val-sum-min" class="filter-input-num" value="${currentSettings.sumMin}"> ~ Max <input type="number" id="val-sum-max" class="filter-input-num" value="${currentSettings.sumMax}"></div></div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-consecutive" class="toggle-chk" ${currentSettings.useConsecutive ? 'checked' : ''}><label for="chk-consecutive">조건2. 연속 번호 4개 이상 불가</label></div><div class="filter-desc">예) 1, 2, 3, 4 제외</div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-lastdigit" class="toggle-chk" ${currentSettings.useLastDigit ? 'checked' : ''}><label for="chk-lastdigit">조건3. 동일 끝자리 3개 이상 불가</label></div><div class="filter-desc">예) 3, 13, 23 제외</div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-highlow" class="toggle-chk" ${currentSettings.useHighLow ? 'checked' : ''}><label for="chk-highlow">조건4. 고/저 비율 (극단적 제외)</label></div><div class="filter-desc">0:6, 1:5, 5:1, 6:0 비율 제외</div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-oddeven" class="toggle-chk" ${currentSettings.useOddEven ? 'checked' : ''}><label for="chk-oddeven">조건5. 홀/짝 비율 (극단적 제외)</label></div><div class="filter-desc">홀/짝이 0개 또는 1개인 경우 제외</div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-group" class="toggle-chk" ${currentSettings.useGroup ? 'checked' : ''}><label for="chk-group">조건6. 특정 구간 4개 이상 불가</label></div><div class="filter-desc">10단위 구간에서 4개 이상 쏠림 제외</div></div>`;
+            container.innerHTML += `<div class="filter-item"><div class="filter-header"><input type="checkbox" id="chk-prev" class="toggle-chk" ${currentSettings.usePrevTrans ? 'checked' : ''}><label for="chk-prev">조건7. 지난 당첨번호 2개 이상 중복 불가</label></div><div class="filter-desc">지난주 번호와 2개 이상 같으면 제외</div></div>`;
+            gameUiArea.appendChild(container);
+        }
+
+        function saveFilterSettingsFromUI() {
+            currentSettings.useSum = getEl('chk-sum').checked; currentSettings.sumMin = parseInt(getEl('val-sum-min').value); currentSettings.sumMax = parseInt(getEl('val-sum-max').value);
+            currentSettings.useConsecutive = getEl('chk-consecutive').checked; currentSettings.useLastDigit = getEl('chk-lastdigit').checked;
+            currentSettings.useHighLow = getEl('chk-highlow').checked; currentSettings.useOddEven = getEl('chk-oddeven').checked;
+            currentSettings.useGroup = getEl('chk-group').checked; currentSettings.usePrevTrans = getEl('chk-prev').checked;
+            localStorage.setItem('lottoFilterSettings', JSON.stringify(currentSettings));
+        }
+        function loadFilterSettings() { const saved = localStorage.getItem('lottoFilterSettings'); if (saved) try { currentSettings = JSON.parse(saved); } catch (e) { currentSettings = { ...defaultSettings }; } }
+
+        function renderRecentStats(mode) {
+            if (lottoHistory.length === 0) return;
+            const recent5 = lottoHistory.slice(0, 5); const appearCounts = {}; const appearSet = new Set();
+            recent5.forEach(r => r.numbers.forEach(n => { appearCounts[n] = (appearCounts[n] || 0) + 1; appearSet.add(n); }));
+            const statsContainer = document.createElement('div'); statsContainer.className = 'stats-area';
+            if (mode === 'exist') Object.keys(appearCounts).map(Number).sort((a,b) => a-b).forEach(n => createStatItem(statsContainer, n, `${appearCounts[n]}회`));
+            else { const missing = []; for(let i=1; i<=45; i++) if(!appearSet.has(i)) missing.push(i); missing.forEach(n => createStatItem(statsContainer, n, "")); }
+            gameUiArea.appendChild(statsContainer);
+        }
+        function renderHotStats(range, limit) {
+            if (lottoHistory.length === 0) return;
+            const target = lottoHistory.slice(0, range); const counts = {}; target.forEach(r => r.numbers.forEach(n => counts[n] = (counts[n] || 0) + 1));
+            const sorted = Object.keys(counts).map(Number).sort((a, b) => counts[b] - counts[a]).slice(0, limit);
+            const statsContainer = document.createElement('div'); statsContainer.className = 'stats-area';
+            sorted.forEach(n => createStatItem(statsContainer, n, `${counts[n]}회`));
+            gameUiArea.appendChild(statsContainer);
+        }
+        function createStatItem(container, num, label) {
+            const item = document.createElement('div'); item.className = 'stat-item';
+            const ball = document.createElement('div'); ball.className = 'stat-ball'; ball.textContent = num; ball.style.backgroundColor = getBallColor(num);
+            const countText = document.createElement('span'); countText.className = 'stat-count'; countText.textContent = label;
+            item.appendChild(ball); item.appendChild(countText); container.appendChild(item);
+        }
+        function renderBallSelector(maxLimit) {
+            const selectorDiv = document.createElement('div'); selectorDiv.className = 'ball-selector';
+            for (let i = 1; i <= 45; i++) {
+                const ball = document.createElement('div'); ball.className = 'select-ball'; ball.textContent = i;
+                ball.addEventListener('click', () => {
+                    if (selectedNumbers.has(i)) { selectedNumbers.delete(i); ball.classList.remove('selected'); ball.style.backgroundColor = '#eee'; ball.style.color = '#333'; }
+                    else { if (selectedNumbers.size >= maxLimit) { alert(`최대 ${maxLimit}개까지만 선택할 수 있습니다.`); return; } selectedNumbers.add(i); ball.classList.add('selected'); ball.style.backgroundColor = getBallColor(i); ball.style.color = 'white'; }
+                });
+                selectorDiv.appendChild(ball);
+            }
+            gameUiArea.appendChild(selectorDiv);
+        }
+        function renderGameCountInput() {
+            const div = document.createElement('div'); div.className = 'input-area';
+            div.innerHTML = `<span class="game-count-label">생성할 게임 수:</span><input type="number" id="game-count" class="game-count-input" value="5" min="1" max="20"><span class="game-count-label">게임</span>`;
+            gameUiArea.appendChild(div);
+        }
+        function getGameCount() { const val = parseInt(getEl('game-count').value); return (val && val > 0) ? val : 1; }
+        function getBallColor(num) { if (num <= 10) return '#fbc400'; if (num <= 20) return '#69c8f2'; if (num <= 30) return '#ff7272'; if (num <= 40) return '#aaa'; return '#b0d840'; }
+        
+        function generateAndShowGamesInModal(count, selected, mode) {
+            modalResultList.innerHTML = '';
+            for (let i = 1; i <= count; i++) {
+                const numbers = generateValidCombination(selected, mode);
+                const row = document.createElement('div'); row.className = 'result-row';
+                const label = document.createElement('div'); label.className = 'result-label'; label.textContent = `${i}번째 조합`;
+                const ballsDiv = document.createElement('div'); ballsDiv.className = 'result-balls';
+                numbers.forEach(n => { const ball = document.createElement('div'); ball.className = 'ball'; ball.textContent = n; ball.style.backgroundColor = getBallColor(n); ballsDiv.appendChild(ball); });
+                row.appendChild(label); row.appendChild(ballsDiv); modalResultList.appendChild(row);
+            }
+            resultModal.classList.remove('hidden');
+        }
+        function generateValidCombination(selected, mode) {
+            let isValid = false; let result = []; let attempts = 0;
+            while (!isValid && attempts < 2000) {
+                attempts++; let set = new Set();
+                if (mode === 'include') { set = new Set(selected); while (set.size < 6) set.add(Math.floor(Math.random() * 45) + 1); }
+                else if (mode === 'exclude') { const excludeSet = new Set(selected); while (set.size < 6) { const r = Math.floor(Math.random() * 45) + 1; if (!excludeSet.has(r)) set.add(r); } }
+                else if (mode === 'condition') { while (set.size < 6) set.add(Math.floor(Math.random() * 45) + 1); }
+                const arr = Array.from(set).sort((a, b) => a - b);
+                if (mode === 'condition' ? checkDetailedFilters(arr) : checkBasicFilters(arr)) { result = arr; isValid = true; }
+            }
+            if (!isValid) { const fb = new Set(); while(fb.size<6) fb.add(Math.floor(Math.random()*45)+1); return Array.from(fb).sort((a,b)=>a-b); }
+            return result;
+        }
+        function checkBasicFilters(arr) {
+            if (hasConsecutive(arr, 4)) return false; const odd = arr.filter(n => n % 2 !== 0).length;
+            if (odd === 6 || odd === 0) return false; const sum = arr.reduce((a, b) => a + b, 0); return sum > 90 && sum < 240;
+        }
+        function checkDetailedFilters(arr) {
+            const s = currentSettings;
+            if (s.useSum) { const sum = arr.reduce((a, b) => a + b, 0); if (sum < s.sumMin || sum > s.sumMax) return false; }
+            if (s.useConsecutive && hasConsecutive(arr, 4)) return false;
+            if (s.useLastDigit) { const d = arr.map(n => n % 10); const c = {}; for(let v of d) c[v]=(c[v]||0)+1; if(Object.keys(c).some(k=>c[k]>=3)) return false; }
+            if (s.useHighLow) { const low = arr.filter(n => n <= 22).length; if (low <= 1 || low >= 5) return false; }
+            if (s.useOddEven) { const odd = arr.filter(n => n % 2 !== 0).length; if (odd <= 1 || odd >= 5) return false; }
+            if (s.useGroup) { const g=[0,0,0,0,0]; arr.forEach(n=>{if(n<=10)g[0]++;else if(n<=20)g[1]++;else if(n<=30)g[2]++;else if(n<=40)g[3]++;else g[4]++;}); if(g.some(v=>v>=4)) return false; }
+            if (s.usePrevTrans && lottoHistory.length > 0) { const last = new Set(lottoHistory[0].numbers); let m = 0; arr.forEach(n => { if(last.has(n)) m++; }); if(m >= 2) return false; }
+            return true;
+        }
+        function hasConsecutive(arr, limit) { let max = 1, curr = 1; for (let i = 0; i < arr.length - 1; i++) { if (arr[i+1] === arr[i] + 1) curr++; else curr = 1; max = Math.max(max, curr); } return max >= limit; }
+
+        initializeApp();
+    </script>
+</body>
+</html>
